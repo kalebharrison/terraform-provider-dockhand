@@ -18,6 +18,7 @@
 /api/backup/stack-dir-listing
 /api/backup/stack-path
 /api/batch
+/api/container-events
 /api/container-tags
 /api/container-tags/nginx
 /api/containers
@@ -32,6 +33,7 @@
 /api/environments
 /api/environments/report
 /api/environments/{id}/report
+/api/events
 /api/git/stacks
 /api/git/stacks/42/webhook
 /api/git/stacks/{id}/webhook
