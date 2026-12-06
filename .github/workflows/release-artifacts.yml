@@ -157,7 +157,15 @@ jobs:
             "dist-local/terraform-provider-dockhand_${version}_SBOM.spdx.json"
           )
 
-          if gh release view "${tag}" >/dev/null 2>&1; then
+          sums_name="terraform-provider-dockhand_${version}_SHA256SUMS"
+          # A second Release run (Go CI and Security both wake this workflow)
+          # used to rebuild the zips and --clobber the checksum file. The
+          # registry keeps the first SHA256SUMS hash, so the replaced file
+          # makes `terraform init` fail. Leave an already-published release
+          # alone.
+          if gh release view "${tag}" --json assets --jq '.assets[].name' | grep -qx "${sums_name}"; then
+            echo "Release ${tag} already has ${sums_name}; not replacing assets."
+          elif gh release view "${tag}" >/dev/null 2>&1; then
             gh release upload "${tag}" "${files[@]}" --clobber
           else
             gh release create "${tag}" "${files[@]}" \
