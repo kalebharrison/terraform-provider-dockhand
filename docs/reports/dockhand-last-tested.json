@@ -1,8 +1,8 @@
 {
   "image": "fnsys/dockhand:latest",
   "tag": "latest",
-  "digest": "sha256:4fc7b647efeb709d02fc8f357c3e4ea87daff82bd93929b3e8bb8530b76701ff",
-  "updated_at": "2026-12-05T20:31:35Z",
-  "source_run": "https://github.com/kalebharrison/terraform-provider-dockhand/actions/runs/47565303966",
+  "digest": "sha256:003b8e6a063103b7ebf4d231ca7a65a12dc074b5f40769ca6ee6551951de5b1d",
+  "updated_at": "2026-12-11T15:04:30Z",
+  "source_run": "https://github.com/kalebharrison/terraform-provider-dockhand/actions/runs/48808146008",
   "workflow": "Dockhand Compat"
 }
