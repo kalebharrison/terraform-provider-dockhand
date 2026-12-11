@@ -42,6 +42,7 @@
 /api/changelog
 /api/config-sets
 /api/config-sets/
+/api/container-events
 /api/container-icons
 /api/container-icons/
 /api/container-tags
@@ -51,6 +52,7 @@
 /api/containers/batch-update-stream
 /api/containers/check-updates
 /api/containers/pending-updates
+/api/containers/stats
 /api/containers/stats/stream
 /api/dashboard/preferences
 /api/dashboard/stats
