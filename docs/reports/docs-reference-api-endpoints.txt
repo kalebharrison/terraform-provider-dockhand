@@ -34,9 +34,16 @@
 /api/environments/report
 /api/environments/{id}/report
 /api/events
+/api/git/branches
+/api/git/credentials
+/api/git/preview-env
+/api/git/repositories
+/api/git/repositories/test
 /api/git/stacks
 /api/git/stacks/42/webhook
+/api/git/stacks/7/deploy-stream
 /api/git/stacks/{id}/webhook
+/api/git/webhook
 /api/hawser/connect
 /api/health
 /api/images
