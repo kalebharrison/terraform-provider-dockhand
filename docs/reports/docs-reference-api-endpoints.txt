@@ -18,6 +18,7 @@
 /api/backup/stack-dir-listing
 /api/backup/stack-path
 /api/batch
+/api/changelog
 /api/container-events
 /api/container-tags
 /api/container-tags/nginx
