@@ -78,6 +78,7 @@
 /api/stack-stats
 /api/stack-tags
 /api/stacks
+/api/stacks/mystack/compose
 /api/stacks/mystack/deploy
 /api/stacks/mystack/down
 /api/stacks/mystack/start
