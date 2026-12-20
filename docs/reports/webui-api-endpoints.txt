@@ -121,6 +121,9 @@
 /api/registries/
 /api/registries/test
 /api/registry/catalog
+/api/registry/dhi/catalog
+/api/registry/dhi/categories
+/api/registry/dhi/included
 /api/registry/image
 /api/registry/search
 /api/registry/tag-info
