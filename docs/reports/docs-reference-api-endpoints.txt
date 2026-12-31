@@ -83,6 +83,8 @@
 /api/stacks/mystack/down
 /api/stacks/mystack/start
 /api/tags
+/api/users
+/api/users/{id}
 /api/v2/import-scan
 /api/volumes
 /api/vulnerabilities/count
