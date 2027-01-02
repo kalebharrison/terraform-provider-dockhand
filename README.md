@@ -33,7 +33,7 @@ provider "dockhand" {
 }
 
 resource "dockhand_environment" "docker_socket" {
-  name            = "truenas02"
+  name            = "docker-host"
   connection_type = "socket"
   socket_path     = "/var/run/docker.sock"
 }
@@ -202,12 +202,3 @@ Environment variable fallbacks:
 - `MAINTAINERS.md`
 - `SUPPORT.md`
 - `CODE_OF_CONDUCT.md`
-
-## Cursor-assisted workflow
-
-Optional when using Cursor IDE:
-
-- Docs: `AGENTS.md`, `docs/CI_AND_RELEASE.md`, `docs/AGENT_CODING_STANDARDS.md`
-- Branches: `agent/issue-<number>-<slug>`
-- Commits may include `Co-authored-by: Cursor Agent <noreply@cursor.com>`
-- Releases: **Actions → Release → Run workflow**

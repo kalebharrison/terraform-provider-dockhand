@@ -277,8 +277,7 @@ func modelFromVolumeResponse(env types.String, vol *volumeResponse) volumeModel 
 	}
 	driverOpts := map[string]string{}
 	for k, v := range vol.Options {
-		switch val := v.(type) {
-		case string:
+		if val, ok := v.(string); ok {
 			driverOpts[k] = val
 		}
 	}

@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from release_semver import Version, release_tier
-from release_verdict import is_cleared_for_version
 
 REQUIRED_WORKFLOWS = (
     "Go CI",
@@ -37,8 +36,6 @@ class GateResult:
     blockers: list[str] = field(default_factory=list)
     awaiting_release_issues: list[int] = field(default_factory=list)
     unreleased_commits_on_main: int = 0
-    lens_verdict_clear: bool = False
-    open_release_issue: int | None = None
     compatibility_issues_with_merged_fix: list[int] = field(default_factory=list)
 
     @property
@@ -54,11 +51,6 @@ class GateResult:
         return None
 
     @property
-    def ready_for_lens_dispatch(self) -> bool:
-        """Deprecated alias for ready_to_tag (lens dispatch removed)."""
-        return self.ready_to_tag
-
-    @property
     def ready_to_tag(self) -> bool:
         return (
             self.ci_gates_pass
@@ -69,7 +61,6 @@ class GateResult:
     def as_json(self) -> dict:
         return {
             "ci_gates_pass": self.ci_gates_pass,
-            "ready_for_lens_dispatch": self.ready_for_lens_dispatch,
             "ready_to_tag": self.ready_to_tag,
             "version": self.version,
             "tag": self.tag,
@@ -79,8 +70,6 @@ class GateResult:
             "unreleased_commits_on_main": self.unreleased_commits_on_main,
             "has_release_work": self.has_release_work,
             "release_trigger": self.release_trigger,
-            "lens_verdict_clear": self.lens_verdict_clear,
-            "open_release_issue": self.open_release_issue,
             "compatibility_issues_with_merged_fix": self.compatibility_issues_with_merged_fix,
         }
 
@@ -178,9 +167,8 @@ def open_compatibility_issues() -> list[int]:
 def merged_closing_pull_requests(issue_number: int) -> list[int]:
     """Return merged PR numbers whose body/title close ``issue_number``.
 
-    Used so an already-landed drift/compat fix cannot block tagging when
-    Agent Merge Cleanup failed to close the issue (GITHUB_TOKEN merges do
-    not trigger follow-up workflows).
+    Used so an already-landed drift/compat fix cannot block tagging while
+    its issue is still open.
     """
     query = f'repo:{_repo()} is:pr is:merged ("Fixes #{issue_number}" OR "Fix #{issue_number}" OR "Closes #{issue_number}" OR "Close #{issue_number}" OR "Resolves #{issue_number}" OR "Resolve #{issue_number}")'
     try:
@@ -234,6 +222,22 @@ def awaiting_release_issues() -> list[int]:
     return numbers
 
 
+HOUSEKEEPING_SUBJECTS = (
+    "chore(release):",
+    "chore: refresh compatibility reports",
+)
+
+
+def count_release_commits(commits: list[dict]) -> int:
+    """Count commits worth releasing; changelog cuts and report refreshes are not."""
+    count = 0
+    for item in commits:
+        message = str((item.get("commit") or {}).get("message") or "")
+        if not message.startswith(HOUSEKEEPING_SUBJECTS):
+            count += 1
+    return count
+
+
 def commits_ahead_of_latest_release() -> int:
     latest = latest_release_tag()
     if latest is None:
@@ -249,7 +253,8 @@ def commits_ahead_of_latest_release() -> int:
     data = _gh_json(["api", f"repos/{_repo()}/compare/{latest.tag()}...main"])
     if not isinstance(data, dict):
         return 0
-    return max(int(data.get("ahead_by", 0)), 0)
+    commits = data.get("commits")
+    return count_release_commits(commits if isinstance(commits, list) else [])
 
 
 def workflow_runs(name: str, *, limit: int = 15) -> list[dict]:
@@ -381,14 +386,6 @@ def workflow_is_green(name: str, *, release_watch_mode: str = "strict") -> bool:
     return workflow_green(name)
 
 
-def find_open_release_issue(version: str) -> int | None:
-    query = f'repo:{_repo()} is:issue is:open in:title "release: prepare v{version}"'
-    data = _gh_json(["search", "issues", query, "--json", "number", "--limit", "1"])
-    if isinstance(data, list) and data:
-        return int(data[0]["number"])
-    return None
-
-
 def evaluate_gate(*, release_watch_mode: str = "strict") -> GateResult:
     result = GateResult()
 
@@ -425,14 +422,6 @@ def evaluate_gate(*, release_watch_mode: str = "strict") -> GateResult:
     result.version = str(draft)
     result.tag = draft.tag()
     result.tier = release_tier(previous, draft)
-    result.open_release_issue = find_open_release_issue(result.version)
-
-    review_log = ROOT / "docs/reports/agent-review-log.md"
-    if review_log.exists():
-        result.lens_verdict_clear = is_cleared_for_version(
-            review_log.read_text(encoding="utf-8"),
-            result.version,
-        )
 
     result.ci_gates_pass = not result.blockers
     return result
@@ -561,9 +550,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
         "--mode",
-        choices=("lens", "tag", "status"),
+        choices=("tag", "status"),
         default="status",
-        help="lens=deprecated alias of tag readiness; tag=ready to publish; status=CI gates only",
+        help="tag=ready to publish; status=CI gates only",
     )
     args = parser.parse_args(argv)
 
@@ -580,8 +569,6 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(json.dumps(payload))
 
-    if args.mode == "lens":
-        return 0 if result.ready_for_lens_dispatch else 1
     if args.mode == "tag":
         return 0 if result.ready_to_tag else 1
     return 0 if result.ci_gates_pass else 1

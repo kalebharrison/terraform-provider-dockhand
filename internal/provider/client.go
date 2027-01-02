@@ -36,7 +36,8 @@ func NewClient(endpoint string, sessionCookie string, authHeader string, default
 			KeepAlive: 30 * time.Second,
 		}).DialContext,
 		TLSClientConfig: &tls.Config{
-			MinVersion:         tls.VersionTLS12,
+			MinVersion: tls.VersionTLS12,
+			//nolint:gosec // Off by default; the user opts in with the provider's insecure setting.
 			InsecureSkipVerify: insecure,
 		},
 		ForceAttemptHTTP2:     true,
@@ -163,6 +164,7 @@ func (c *Client) doJSONWithStatusUsingClient(ctx context.Context, httpClient *ht
 			body = bytes.NewReader(payloadBytes)
 		}
 
+		//nolint:gosec // Provider endpoint is an explicit user-configured Dockhand API target.
 		req, err := http.NewRequestWithContext(ctx, method, fullURL, body)
 		if err != nil {
 			return 0, err
@@ -201,7 +203,7 @@ func (c *Client) doJSONWithStatusUsingClient(ctx context.Context, httpClient *ht
 		}
 
 		responseBody, err = io.ReadAll(io.LimitReader(res.Body, limit))
-		res.Body.Close()
+		_ = res.Body.Close()
 		if err != nil {
 			if shouldRetryRequest(method, lastStatus, err) && attempt < maxAttempts-1 {
 				if sleepErr := c.requestRetrySleep(ctx, attempt); sleepErr != nil {

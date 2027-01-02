@@ -252,7 +252,7 @@ func (c *Client) DeployGitStack(ctx context.Context, id string) (int, string, er
 	if err != nil {
 		return 0, "", err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 1024*1024))
 	if res.StatusCode >= 200 && res.StatusCode <= 299 {

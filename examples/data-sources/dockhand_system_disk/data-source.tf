@@ -1,4 +1,4 @@
-data "dockhand_system_disk" "jetson01" {
+data "dockhand_system_disk" "docker_host" {
   env = "1"
 }
 

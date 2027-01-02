@@ -44,26 +44,36 @@ jobs:
       strict_drift: ${{ steps.state.outputs.strict_drift }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # Need history to ignore docs-only compat-sync commits when deciding skip.
           fetch-depth: 0
 
       - name: Restore watch state cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: watch-state
         with:
           path: .ci-state/dockhand-release-watch
-          key: dockhand-release-watch-state
+          # Saved caches cannot be overwritten, so each run saves a new key and
+          # the newest one is restored by prefix.
+          key: dockhand-release-watch-state-${{ github.run_id }}
+          restore-keys: dockhand-release-watch-state-
 
       - name: Resolve image tag
         id: pick
+        env:
+          INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
         shell: bash
         run: |
           set -euo pipefail
 
-          if [[ -n "${{ inputs.image_tag }}" ]]; then
-            tag="${{ inputs.image_tag }}"
+          if [[ -n "${INPUT_IMAGE_TAG}" ]]; then
+            if [[ ! "${INPUT_IMAGE_TAG}" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+              echo "not a valid image tag" >&2
+              exit 2
+            fi
+            tag="${INPUT_IMAGE_TAG}"
           else
             tags_json="$(curl -fsSL 'https://hub.docker.com/v2/repositories/fnsys/dockhand/tags?page_size=100')"
             tag="$(echo "${tags_json}" | jq -r '.results[].name' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
@@ -75,7 +85,7 @@ jobs:
           digest=""
           tag_json="$(curl -fsSL "https://hub.docker.com/v2/repositories/fnsys/dockhand/tags/${tag}" 2>/dev/null || true)"
           if [[ -n "${tag_json}" ]]; then
-            digest="$(echo "${tag_json}" | jq -r '.images[]?.digest // empty' | head -n 1)"
+            digest="$(echo "${tag_json}" | jq -r '.digest // .images[0].digest // empty')"
           fi
 
           {
@@ -84,67 +94,34 @@ jobs:
             echo "image=fnsys/dockhand:${tag}"
           } >> "${GITHUB_OUTPUT}"
 
-      - name: Migrate legacy watch state
-        if: steps.watch-state.outputs.cache-hit != 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          state_file=".ci-state/dockhand-release-watch/state.env"
-          if [[ -f "${state_file}" ]]; then
-            exit 0
-          fi
-          if [[ -n "${{ inputs.image_tag }}" ]]; then
-            exit 0
-          fi
-          state_title="release-watch: dockhand-last-tested-tag"
-          state_issue="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state all --search "${state_title} in:title" --limit 1 --json number --jq '.[0].number // empty' 2>/dev/null || true)"
-          if [[ -z "${state_issue}" ]]; then
-            exit 0
-          fi
-          state_body="$(gh issue view "${state_issue}" --repo "${GITHUB_REPOSITORY}" --json body --jq '.body // ""')"
-          last_tag="$(printf '%s\n' "${state_body}" | sed -n 's/^last_tag=//p' | head -n 1 | tr -d '\r')"
-          last_digest="$(printf '%s\n' "${state_body}" | sed -n 's/^last_digest=//p' | head -n 1 | tr -d '\r')"
-          updated_at="$(printf '%s\n' "${state_body}" | sed -n 's/^updated_at=//p' | head -n 1 | tr -d '\r')"
-          source_run="$(printf '%s\n' "${state_body}" | sed -n 's/^source_run=//p' | head -n 1 | tr -d '\r')"
-          if [[ -z "${last_tag}" ]]; then
-            exit 0
-          fi
-          /usr/bin/python3 scripts/release_watch_state.py write \
-            --tag "${last_tag}" \
-            --digest "${last_digest}" \
-            --updated-at "${updated_at:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" \
-            --source-run "${source_run:-legacy-issue-${state_issue}}"
-          echo "Migrated release-watch state from legacy issue #${state_issue}" >&2
-
       - name: Resolve watch state
         id: state
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pick.outputs.tag }}
+          DIGEST: ${{ steps.pick.outputs.digest }}
+          IS_NIGHTLY: ${{ github.event_name == 'schedule' && github.event.schedule == '43 2 * * *' }}
+          FORCE_VALIDATE: ${{ inputs.force_validate }}
+          STRICT_DRIFT: ${{ inputs.strict_drift }}
+          MANUAL_TAG: ${{ inputs.image_tag != '' }}
+        shell: bash
         run: |
           set -euo pipefail
           main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq '.sha')"
-          nightly=false
           strict_drift=false
-          if [[ "${{ github.event_name }}" == "schedule" && "${{ github.event.schedule }}" == "43 2 * * *" ]]; then
-            nightly=true
-            strict_drift=true
-          fi
-          if [[ "${{ inputs.strict_drift }}" == "true" ]]; then
+          if [[ "${IS_NIGHTLY}" == "true" || "${STRICT_DRIFT}" == "true" ]]; then
             strict_drift=true
           fi
           decide_args=(
-            --tag "${{ steps.pick.outputs.tag }}"
-            --digest "${{ steps.pick.outputs.digest }}"
-            --event-name "${{ github.event_name }}"
+            --tag "${TAG}"
+            --digest "${DIGEST}"
+            --event-name "${GITHUB_EVENT_NAME}"
             --main-sha "${main_sha}"
           )
-          if [[ "${{ inputs.force_validate }}" == "true" || "${nightly}" == "true" ]]; then
+          if [[ "${IS_NIGHTLY}" == "true" || "${FORCE_VALIDATE}" == "true" ]]; then
             decide_args+=(--force-validate)
           fi
-          if [[ -n "${{ inputs.image_tag }}" ]]; then
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && "${MANUAL_TAG}" == "true" ]]; then
             decide_args+=(--manual-image-tag)
           fi
           decide_args+=(--json)
@@ -157,25 +134,6 @@ jobs:
             echo "strict_drift=${strict_drift}"
           } >> "${GITHUB_OUTPUT}"
 
-      - name: Seed watch state cache
-        if: steps.watch-state.outputs.cache-hit != 'true' && steps.state.outputs.last_tag != ''
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p .ci-state/dockhand-release-watch
-          if [[ ! -f .ci-state/dockhand-release-watch/state.env ]]; then
-            /usr/bin/python3 scripts/release_watch_state.py write \
-              --tag "${{ steps.state.outputs.last_tag }}" \
-              --digest "${{ steps.state.outputs.last_digest }}"
-          fi
-
-      - name: Save seeded watch state cache
-        if: steps.watch-state.outputs.cache-hit != 'true' && steps.state.outputs.last_tag != ''
-        uses: actions/cache/save@v6
-        with:
-          path: .ci-state/dockhand-release-watch
-          key: dockhand-release-watch-state
-
       - name: Summary
         run: |
           {
@@ -183,7 +141,7 @@ jobs:
             echo "Latest detected digest: \`${{ steps.pick.outputs.digest || 'none' }}\`"
             echo "Last tested tag: \`${{ steps.state.outputs.last_tag || 'none' }}\`"
             echo "Last tested digest: \`${{ steps.state.outputs.last_digest || 'none' }}\`"
-            echo "State cache: \`${{ steps.watch-state.outputs.cache-hit == 'true' && 'hit' || 'miss' }}\`"
+            echo "State cache: \`${{ steps.watch-state.outputs.cache-matched-key || 'none' }}\`"
             echo "Run required: \`${{ steps.state.outputs.should_run }}\` (\`${{ steps.state.outputs.reason }}\`)"
           } >> "${GITHUB_STEP_SUMMARY}"
 
@@ -191,7 +149,7 @@ jobs:
     name: Validate Provider Against Dockhand Release
     if: needs.discover.outputs.should_run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     needs: discover
     env:
       DOCKHAND_IMAGE: ${{ needs.discover.outputs.image }}
@@ -208,17 +166,22 @@ jobs:
       PRIVATE_ENDPOINT_PATH: "/api/environments"
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: oldstable
           check-latest: true
           cache: true
 
       - name: Setup Terraform
-        uses: ./.github/actions/setup-terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: latest
+          terraform_wrapper: false
 
       - name: Validate acceptance manifest parity
         shell: bash
@@ -228,19 +191,14 @@ jobs:
           GOMODCACHE="$PWD/.cache/gomod" \
           go test ./internal/provider -run TestAcceptanceManifestCoverage
 
-      - name: Run recursive acceptance harness
-        id: harness
+      - name: Run full acceptance harness (one retry)
         shell: bash
         run: |
           set -euo pipefail
-          ./scripts/run-acceptance-harness.sh
-
-      - name: Retry acceptance harness once
-        if: failure() && steps.harness.outcome == 'failure'
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "Waiting 60s before harness retry to let DinD/Dockhand/hawser settle..."
+          if ./scripts/run-acceptance-harness.sh; then
+            exit 0
+          fi
+          echo "::warning::Harness failed; retrying once after 60s."
           sleep 60
           ./scripts/run-acceptance-harness.sh
 
@@ -289,7 +247,7 @@ jobs:
 
       - name: Upload compat reports for repository sync
         if: success()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: compat-reports-sync
           path: .compat-sync/
@@ -315,7 +273,7 @@ jobs:
 
       - name: Upload compatibility reports
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dockhand-compatibility-${{ needs.discover.outputs.tag }}-${{ github.run_id }}
           path: artifacts
@@ -343,48 +301,30 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      issues: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Restore watch state cache
-        uses: actions/cache/restore@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: .ci-state/dockhand-release-watch
-          key: dockhand-release-watch-state
+          persist-credentials: false
 
       - name: Write watch state
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.discover.outputs.tag }}
           DIGEST: ${{ needs.discover.outputs.digest }}
         run: |
           set -euo pipefail
-          main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq '.sha')"
           /usr/bin/python3 scripts/release_watch_state.py write \
             --tag "${TAG}" \
             --digest "${DIGEST}" \
             --source-run "https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
-            --last-provider-sha "${main_sha}"
+            --last-provider-sha "${GITHUB_SHA}"
 
       - name: Save watch state cache
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ci-state/dockhand-release-watch
-          key: dockhand-release-watch-state
-
-      - name: Close legacy state issue if present
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          legacy_issue="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --search "release-watch: dockhand-last-tested-tag in:title" --limit 1 --json number --jq '.[0].number // empty')"
-          if [[ -n "${legacy_issue}" ]]; then
-            gh issue close "${legacy_issue}" --repo "${GITHUB_REPOSITORY}" --comment "Release-watch state now lives in the GitHub Actions cache (\`dockhand-release-watch-state\`). This tracking issue is retired."
-          fi
+          key: dockhand-release-watch-state-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Summary
         run: |
@@ -399,7 +339,7 @@ jobs:
       issues: write
     steps:
       - name: Create issue for failed compatibility run
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const owner = context.repo.owner;

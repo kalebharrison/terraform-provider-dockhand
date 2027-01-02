@@ -5,7 +5,7 @@ Reads environment-scoped disk usage details via `GET /api/system/disk?env=<id>`.
 ## Example Usage
 
 ```hcl
-data "dockhand_system_disk" "jetson01" {
+data "dockhand_system_disk" "docker_host" {
   env = "1"
 }
 ```

@@ -264,11 +264,8 @@ func validateManifestOperationsInTests(t *testing.T, surfaceType string, e accep
 				}
 			}
 		case "action":
-			switch op {
-			case "delete":
-				if strings.Count(source, "resource.TestStep{") < 1 {
-					t.Fatalf("%s %q requires action acceptance test steps", surfaceType, e.Name)
-				}
+			if op == "delete" && !strings.Contains(source, "resource.TestStep{") {
+				t.Fatalf("%s %q requires action acceptance test steps", surfaceType, e.Name)
 			}
 		}
 	}

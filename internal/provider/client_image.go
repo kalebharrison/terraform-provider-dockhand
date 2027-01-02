@@ -65,7 +65,7 @@ func (c *Client) PullImage(ctx context.Context, env string, image string, scanAf
 	if err != nil {
 		return 0, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	body, err := io.ReadAll(io.LimitReader(res.Body, 10<<20)) // 10 MiB max stream capture
 	if err != nil {

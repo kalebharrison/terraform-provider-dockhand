@@ -3,9 +3,6 @@ set -euo pipefail
 
 # Wrapper to run Terraform/OpenTofu against the repo-local, gitignored workspace in ./terraform/dockhand.
 #
-# This preserves the old workflow you had under /Users/kharrison/Documents/terraform/dockhand, but keeps it
-# inside the repo so Codex can read/write it without extra sandbox prompts.
-#
 # Usage:
 #   ./scripts/tf-local.sh init
 #   ./scripts/tf-local.sh plan

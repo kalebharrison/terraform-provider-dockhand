@@ -7,25 +7,16 @@ Thanks for contributing to `terraform-provider-dockhand`.
 1. Open or identify a GitHub issue for the change.
 2. Create a branch from `main`.
 3. Make focused changes and include tests.
-4. Open a pull request with a closing reference in the body, for example:
-   - `Fixes #123`
+4. Open a pull request that links the issue in the body:
+   - `Fixes #123` closes it on merge.
+   - `Related to #123` keeps it open until the reporter has retested.
 5. Wait for CI to pass before merge.
 6. Merge to `main`.
-7. Cut a release tag (`vX.Y.Z`) when changes are ready for distribution.
+7. The release publishes by itself once Go CI and Security pass on `main`.
 
 Operational details and release flow: `docs/MAINTENANCE_PLAYBOOK.md` and `docs/CI_AND_RELEASE.md`.
 
-Coding standards for provider changes: `docs/AGENT_CODING_STANDARDS.md`.
-
-## Cursor-assisted changes
-
-Optional when using Cursor:
-
-- Branches: `agent/issue-<number>-<slug>`
-- Commits may include `Co-authored-by: Cursor Agent <noreply@cursor.com>` (`./scripts/agent-commit-msg.sh`)
-- Validation is normal PR CI (Go CI, Acceptance CI, Security)
-
-Details: `AGENTS.md`.
+Coding standards for provider changes: `docs/CODING_STANDARDS.md`.
 
 ## First-time setup
 
@@ -35,9 +26,9 @@ cd terraform-provider-dockhand
 ./scripts/verify.sh --quality
 ```
 
-Requires Go 1.25+ (see `go.mod`). For acceptance tests you also need Docker and Terraform; see `docs/LOCAL_DEV.md` and `docs/MAINTENANCE_PLAYBOOK.md`.
+Requires the Go version in `go.mod` or newer. For acceptance tests you also need Docker and Terraform; see `docs/LOCAL_DEV.md` and `docs/MAINTENANCE_PLAYBOOK.md`.
 
-Human branches: `codex/<short-description>`. Optional Cursor-assisted branches: `agent/issue-<number>-<slug>` (see `AGENTS.md`).
+Branch names: `fix/<slug>`, `feat/<slug>`, `docs/<slug>`.
 
 ## Glossary
 
@@ -52,7 +43,7 @@ Human branches: `codex/<short-description>`. Optional Cursor-assisted branches: 
 ## Required PR Content
 
 - A clear summary of behavior changes.
-- Linked issue in PR body (`Fixes #...`).
+- Linked issue in PR body (`Fixes #...` or `Related to #...`).
 - Validation evidence (`go test ./...`, acceptance tests when applicable).
 
 ## Local validation (optional)
@@ -84,7 +75,7 @@ List PR checks from the CLI: `gh pr checks <number>`.
 ## Release Notes
 
 - User-visible behavior changes should be called out in the PR.
-- Release artifacts are published from git tags via GitHub Actions.
+- The **Release** workflow builds, signs and publishes the artifacts.
 
 ## Security
 

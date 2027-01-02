@@ -40,22 +40,27 @@ jobs:
     timeout-minutes: 35
     env:
       DOCKHAND_IMAGE: fnsys/dockhand:latest
-      DIND_IMAGE: docker:27-dind
+      DIND_IMAGE: docker:dind
       HAWSER_IMAGE: ghcr.io/finsys/hawser:latest
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: oldstable
           check-latest: true
           cache: true
 
       - name: Setup Terraform
-        uses: ./.github/actions/setup-terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: latest
+          terraform_wrapper: false
 
       - name: Validate acceptance manifest parity
         shell: bash
@@ -78,6 +83,7 @@ jobs:
         id: harness
         shell: bash
         env:
+          TEST_REGEX: ${{ steps.pr_regex.outputs.regex }}
           DOCKHAND_TEST_ENDPOINT: http://127.0.0.1:13001
           DOCKHAND_TEST_USERNAME: tfacc
           DOCKHAND_TEST_PASSWORD: tfaccpass123!
@@ -89,7 +95,6 @@ jobs:
           TF_ACC: "1"
         run: |
           set -euo pipefail
-          TEST_REGEX="${{ steps.pr_regex.outputs.regex }}" \
           RUN_ENDPOINT_PROBE=false \
           ./scripts/run-acceptance-harness.sh
 
@@ -99,7 +104,7 @@ jobs:
 
       - name: Upload acceptance failure logs
         if: failure() && steps.harness.outcome == 'failure'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-ci-logs-${{ github.run_id }}
           path: |

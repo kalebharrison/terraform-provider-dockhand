@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from agent_approve_pr_ci import needs_approval
+from approve_pr_ci import needs_approval
 
 
 class AgentApprovePrCiTests(unittest.TestCase):

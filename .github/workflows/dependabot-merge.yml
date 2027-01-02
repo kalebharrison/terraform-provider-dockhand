@@ -5,9 +5,7 @@ on:
     workflows: ["Go CI", "Security"]
     types: [completed]
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   merge:
@@ -16,6 +14,10 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       (github.event.workflow_run.actor.login == 'dependabot[bot]' || github.event.workflow_run.actor.login == 'app/dependabot')
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
     steps:
       - name: Squash-merge the dependency pull request
         env:
