@@ -233,11 +233,12 @@ func buildRegistryPayload(plan registryModel, prior registryModel) (map[string]a
 		"url":  url,
 	}
 
-	if !plan.IsDefault.IsUnknown() && !plan.IsDefault.IsNull() {
+	switch {
+	case !plan.IsDefault.IsUnknown() && !plan.IsDefault.IsNull():
 		payload["isDefault"] = plan.IsDefault.ValueBool()
-	} else if !prior.IsDefault.IsUnknown() && !prior.IsDefault.IsNull() {
+	case !prior.IsDefault.IsUnknown() && !prior.IsDefault.IsNull():
 		payload["isDefault"] = prior.IsDefault.ValueBool()
-	} else {
+	default:
 		payload["isDefault"] = false
 	}
 

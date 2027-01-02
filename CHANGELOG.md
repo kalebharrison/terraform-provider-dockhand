@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+### Changed
 
-- _Nothing yet._
+- Updated the Go modules the provider is built with.
+
+### Security
+
+- Releases are built with the latest patched Go automatically, so Go security fixes no longer wait for a manual edit.
+- Pinned every GitHub Action to a commit, and narrowed workflow permissions.
 
 ## [0.1.97] - 2027-01-02
 

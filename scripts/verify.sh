@@ -6,7 +6,7 @@ cd "${ROOT_DIR}"
 
 export GOCACHE="${GOCACHE:-$ROOT_DIR/.cache/go-build}"
 export GOMODCACHE="${GOMODCACHE:-$ROOT_DIR/.cache/gomod}"
-STATICCHECK_VERSION="${STATICCHECK_VERSION:-v0.6.1}"
+STATICCHECK_VERSION="${STATICCHECK_VERSION:-v0.8.2}"
 STATICCHECK_BIN_DIR="${STATICCHECK_BIN_DIR:-$ROOT_DIR/.cache/bin}"
 mkdir -p "${GOCACHE}" "${GOMODCACHE}"
 
@@ -114,7 +114,7 @@ if [[ "${RUN_QUALITY}" == "true" ]]; then
 
   mkdir -p "${STATICCHECK_BIN_DIR}"
   export PATH="${STATICCHECK_BIN_DIR}:${PATH}"
-  if ! command -v staticcheck >/dev/null 2>&1 || ! staticcheck -version 2>/dev/null | grep -q "${STATICCHECK_VERSION}"; then
+  if ! command -v staticcheck >/dev/null 2>&1 || [[ "$(staticcheck -version 2>/dev/null)" != *"${STATICCHECK_VERSION}"* ]]; then
     echo "==> Installing staticcheck ${STATICCHECK_VERSION}"
     GOBIN="${STATICCHECK_BIN_DIR}" run go install "honnef.co/go/tools/cmd/staticcheck@${STATICCHECK_VERSION}"
   fi
@@ -129,7 +129,7 @@ fi
 
 if [[ "${RUN_SECURITY}" == "true" ]]; then
   echo "==> Security checks"
-  SECURITY_TOOLCHAIN="${VERIFY_SECURITY_GOTOOLCHAIN:-${GOTOOLCHAIN:-go$(awk '/^go / {print $2; exit}' go.mod)}}"
+  SECURITY_TOOLCHAIN="${VERIFY_SECURITY_GOTOOLCHAIN:-${GOTOOLCHAIN:-auto}}"
 
   mkdir -p "${STATICCHECK_BIN_DIR}"
   export PATH="${STATICCHECK_BIN_DIR}:${PATH}"

@@ -44,7 +44,8 @@ class CheckAutomationSettingsTest(unittest.TestCase):
 
         self.assertFalse(result["ok"])
         self.assertTrue(result["settings_readable"])
-        self.assertEqual(len(result["blockers"]), 2)
+        # A read-only default token is fine; workflows ask for what they need.
+        self.assertEqual(len(result["blockers"]), 1)
 
 
 if __name__ == "__main__":

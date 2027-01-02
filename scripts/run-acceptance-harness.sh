@@ -6,10 +6,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT_DIR}"
 
 DOCKHAND_IMAGE="${DOCKHAND_IMAGE:-fnsys/dockhand:latest}"
-DIND_IMAGE="${DIND_IMAGE:-docker:27-dind}"
+DIND_IMAGE="${DIND_IMAGE:-docker:dind}"
 HAWSER_IMAGE="${HAWSER_IMAGE:-ghcr.io/finsys/hawser:latest}"
-REGISTRY_IMAGE="${REGISTRY_IMAGE:-registry:2}"
-BOOTSTRAP_FILE_IMAGE="${BOOTSTRAP_FILE_IMAGE:-alpine:3.19}"
+REGISTRY_IMAGE="${REGISTRY_IMAGE:-registry:3}"
+BOOTSTRAP_FILE_IMAGE="${BOOTSTRAP_FILE_IMAGE:-alpine:latest}"
 TEST_REGEX="${TEST_REGEX:-TestAcc}"
 export TF_ACC="${TF_ACC:-1}"
 RUN_ENDPOINT_PROBE="${RUN_ENDPOINT_PROBE:-true}"
@@ -35,7 +35,7 @@ DOCKHAND_TEST_GIT_STACK_BRANCH="${DOCKHAND_TEST_GIT_STACK_BRANCH:-${DOCKHAND_TES
 # postgresql-pgadmin ships a committed .env beside compose.yaml (nginx-flask-mysql does not).
 DOCKHAND_TEST_GIT_STACK_COMPOSE_PATH="${DOCKHAND_TEST_GIT_STACK_COMPOSE_PATH:-postgresql-pgadmin/compose.yaml}"
 TF_ACC_TERRAFORM_PATH="${TF_ACC_TERRAFORM_PATH:-}"
-TF_ACC_TERRAFORM_VERSION="${TF_ACC_TERRAFORM_VERSION:-1.14.8}"
+TF_ACC_TERRAFORM_VERSION="${TF_ACC_TERRAFORM_VERSION:-1.17.3}"
 
 if [[ -z "${TF_ACC_TERRAFORM_PATH}" ]]; then
   if command -v terraform >/dev/null 2>&1; then

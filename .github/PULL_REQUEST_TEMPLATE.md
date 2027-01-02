@@ -4,7 +4,7 @@
 
 ## Linked Issue
 
-<!-- Required for bugfix/feature work. Example: Fixes #123 -->
+<!-- Required. `Fixes #123` closes the issue on merge; `Related to #123` keeps it open for a retest. -->
 Fixes #
 
 ## What was fixed
@@ -34,4 +34,4 @@ Fixes #
 
 ## Issue follow-up
 
-After merge, linked issues get `awaiting-release`. After you run **Release**, comments and `released` labels are applied (`docs/CI_AND_RELEASE.md`).
+After merge, linked issues get `awaiting-release`. When the release publishes, comments and `released` labels are applied (`docs/CI_AND_RELEASE.md`).

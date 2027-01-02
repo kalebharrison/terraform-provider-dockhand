@@ -7,63 +7,66 @@ on:
         description: "Release version (e.g. 0.1.85)"
         required: true
         type: string
+    secrets:
+      GPG_PRIVATE_KEY:
+        required: true
+      GPG_PASSPHRASE:
+        required: false
   workflow_dispatch:
     inputs:
       version:
         description: "Version (e.g. 0.1.0). If empty, derived from ref tag."
         required: false
+        type: string
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 concurrency:
-  group: release-artifacts-${{ inputs.version || github.event.inputs.version || github.ref }}
+  group: release-artifacts-${{ inputs.version || github.ref }}
   cancel-in-progress: false
 
 env:
-  SYFT_VERSION: v1.42.2
+  SYFT_VERSION: v1.58.0
 
 jobs:
   release:
     name: Build Zips And Publish Release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     env:
       GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
       HAS_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE != '' }}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Setup Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: oldstable
           check-latest: true
-          cache: true
+          cache: false
 
       - name: Determine version
         id: ver
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -n "${{ inputs.version }}" ]]; then
-            v="${{ inputs.version }}"
-            v="${v#v}"
-          elif [[ -n "${{ github.event.inputs.version }}" ]]; then
-            v="${{ github.event.inputs.version }}"
-            v="${v#v}"
-          else
-            # refs/tags/vX.Y.Z -> X.Y.Z
-            ref="${GITHUB_REF#refs/tags/}"
-            v="${ref#v}"
-          fi
-          if [[ -z "$v" ]]; then
-            echo "version is empty" >&2
+          # refs/tags/vX.Y.Z -> X.Y.Z when no version was given.
+          v="${INPUT_VERSION:-${GITHUB_REF#refs/tags/}}"
+          v="${v#v}"
+          if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "not a release version: ${v}" >&2
             exit 2
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
@@ -79,9 +82,11 @@ jobs:
           set -euo pipefail
           version="${SYFT_VERSION#v}"
           archive="syft_${version}_linux_amd64.tar.gz"
-          url="https://github.com/anchore/syft/releases/download/${SYFT_VERSION}/${archive}"
+          base="https://github.com/anchore/syft/releases/download/${SYFT_VERSION}"
           mkdir -p "${RUNNER_TEMP}/syft-bin"
-          curl -fsSL "${url}" -o "${RUNNER_TEMP}/${archive}"
+          curl -fsSL "${base}/${archive}" -o "${RUNNER_TEMP}/${archive}"
+          curl -fsSL "${base}/syft_${version}_checksums.txt" -o "${RUNNER_TEMP}/syft_checksums.txt"
+          (cd "${RUNNER_TEMP}" && grep " ${archive}\$" syft_checksums.txt | sha256sum --check)
           tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/syft-bin" syft
           echo "${RUNNER_TEMP}/syft-bin" >> "${GITHUB_PATH}"
           "${RUNNER_TEMP}/syft-bin/syft" version
@@ -93,24 +98,26 @@ jobs:
           syft dir:. -o "spdx-json=dist-local/terraform-provider-dockhand_${{ steps.ver.outputs.version }}_SBOM.spdx.json"
 
       - name: Verify signing secrets are present
+        env:
+          HAS_GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY != '' }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "${{ secrets.GPG_PRIVATE_KEY }}" ]]; then
+          if [[ "${HAS_GPG_PRIVATE_KEY}" != "true" ]]; then
             echo "Missing secret: GPG_PRIVATE_KEY" >&2
             exit 2
           fi
 
       - name: Import GPG key (passphrase)
         if: ${{ env.HAS_GPG_PASSPHRASE == 'true' }}
-        uses: crazy-max/ghaction-import-gpg@v7
+        uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ env.GPG_PASSPHRASE }}
 
       - name: Import GPG key (no passphrase)
         if: ${{ env.HAS_GPG_PASSPHRASE != 'true' }}
-        uses: crazy-max/ghaction-import-gpg@v7
+        uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
 
@@ -131,7 +138,7 @@ jobs:
           fi
 
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v4.2.2
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             dist-local/terraform-provider-dockhand_${{ steps.ver.outputs.version }}_*.zip

@@ -102,6 +102,20 @@ class GateResultTest(unittest.TestCase):
         self.assertEqual(result.release_trigger, "awaiting_release_issues")
 
 
+class CountReleaseCommitsTest(unittest.TestCase):
+    def test_housekeeping_commits_are_ignored(self) -> None:
+        subjects = [
+            "chore(release): cut CHANGELOG for v0.1.97 (#326)",
+            "chore: refresh compatibility reports from CI (#323)",
+        ]
+        commits = [{"commit": {"message": s}} for s in subjects]
+        self.assertEqual(gate.count_release_commits(commits), 0)
+
+    def test_dependency_commits_count(self) -> None:
+        commits = [{"commit": {"message": "chore(deps): bump the gomod group"}}]
+        self.assertEqual(gate.count_release_commits(commits), 1)
+
+
 class CutChangelogTest(unittest.TestCase):
     def test_cut_changelog_inserts_version_section(self) -> None:
         from release_housekeeping import cut_changelog

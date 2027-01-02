@@ -66,7 +66,8 @@ func loginOnce(ctx context.Context, endpoint string, username string, password s
 
 	transport := &http.Transport{
 		TLSClientConfig: &tls.Config{
-			MinVersion:         tls.VersionTLS12,
+			MinVersion: tls.VersionTLS12,
+			//nolint:gosec // Off by default; the user opts in with the provider's insecure setting.
 			InsecureSkipVerify: insecure,
 		},
 	}
@@ -100,7 +101,7 @@ func loginOnce(ctx context.Context, endpoint string, username string, password s
 	if err != nil {
 		return "", err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	b, _ := io.ReadAll(res.Body)
 	if res.StatusCode < 200 || res.StatusCode > 299 {
