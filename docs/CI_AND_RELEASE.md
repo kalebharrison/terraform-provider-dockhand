@@ -7,7 +7,7 @@ Two loops with one exit: a tested release.
 | Go CI | Lint, unit tests, build, shellcheck, actionlint |
 | Acceptance CI | Dockhand and Docker-in-Docker subset on pull requests |
 | Security | Secret scan, CodeQL for Go and workflows, govulncheck, dependency review |
-| PR Policy | Conventional title and a linked issue |
+| PR Policy | Conventional title, a linked issue, and the file limits for `claude/` branches |
 | Dockhand Compat | Watches Dockhand; full acceptance, endpoint probe, API drift |
 | Compat Reports Sync | Commits the refreshed reports after a green Compat run |
 | Merge dependency update | Merges Dependabot pull requests once checks pass |
@@ -31,6 +31,12 @@ Actions are pinned to commits, and Dependabot moves the pins. Workflows use the 
 3. **Go CI** + **Acceptance CI** + **Security** must pass.
 4. Merge labels linked issues `awaiting-release`.
 5. After **Go CI** and **Security** both succeed on that `main` push, **Release** publishes. Changelog cuts and compatibility-report refreshes do not publish again.
+
+## Daily Claude task
+
+A scheduled Claude task runs in the cloud each morning and works both loops: it fixes open issues, adds new Dockhand features, and replies to reporters after the release. It pushes `claude/` branches and merges its own pull requests once every check passes.
+
+**Automation change limits** fails when such a branch changes workflows, release scripts, dependencies or project rules. Those wait for the maintainer, as do breaking changes.
 
 ## Release
 
