@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `dockhand_environment`: write-only `agent_token_wo` with `agent_token_wo_version`, so the agent token stays out of Terraform state.
 
+### Security
+
+- Build with Go 1.26.12 and `golang.org/x/net` 0.64.0 for fixes in `net/http`.
+
 ## [0.1.96] - 2026-12-06
 
 ### Added
