@@ -150,3 +150,46 @@ jobs:
                 "PR title must follow Conventional Commits style, e.g. `fix(environment): preserve agent token for agent-standard`."
               );
             }
+
+  limits:
+    name: Automation change limits
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      # The scheduled Claude task pushes claude/ branches and merges them itself.
+      # Anything outside these paths needs the maintainer.
+      - name: Check which files a claude/ branch changes
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            if (!pr.head.ref.startsWith("claude/")) {
+              core.info("Not a claude/ branch.");
+              return;
+            }
+
+            const allowed = [
+              /^internal\//,
+              /^examples\//,
+              /^docs\/(resources|data-sources|reports|testing)\//,
+              /^docs\/(index|api-matrix|non-present-endpoints)\.md$/,
+              /^(README|CHANGELOG)\.md$/,
+              /^scripts\/endpoint-probe\.py$/,
+            ];
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              ...context.repo,
+              pull_number: pr.number,
+              per_page: 100,
+            });
+            if (files.length < pr.changed_files) {
+              core.setFailed("Too many changed files to check. The maintainer has to merge this.");
+              return;
+            }
+            const blocked = files
+              .flatMap((file) => [file.filename, file.previous_filename])
+              .filter((name) => name && !allowed.some((pattern) => pattern.test(name)));
+            if (blocked.length > 0) {
+              core.setFailed(`The maintainer has to merge this. Outside the limits: ${[...new Set(blocked)].join(", ")}`);
+            }
