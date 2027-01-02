@@ -134,10 +134,20 @@ func TestAccEnvironmentResourceAgentTokenTerraform(t *testing.T) {
 				),
 			},
 			{
+				// Moving to the write-only token must remove the old one from state.
+				Config: testAccEnvironmentAgentWriteOnlyConfig(envName, agentToken),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckNoResourceAttr("dockhand_environment.test", "agent_token"),
+					resource.TestCheckNoResourceAttr("dockhand_environment.test", "agent_token_wo"),
+					resource.TestCheckResourceAttr("dockhand_environment.test", "agent_token_wo_version", "1"),
+					testAccCheckHawserConnected("dockhand_environment.test", endpoint, username, password, agentToken),
+				),
+			},
+			{
 				ResourceName:            "dockhand_environment.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"agent_token", "updated_at", "created_at"},
+				ImportStateVerifyIgnore: []string{"agent_token", "agent_token_wo_version", "updated_at", "created_at"},
 			},
 		},
 	})
@@ -159,6 +169,25 @@ resource "dockhand_environment" "test" {
   timezone          = "UTC"
 }
 `, envName, token, icon)
+}
+
+func testAccEnvironmentAgentWriteOnlyConfig(envName string, token string) string {
+	return fmt.Sprintf(`
+provider "dockhand" {}
+
+resource "dockhand_environment" "test" {
+  name                   = %q
+  connection_type        = "agent"
+  agent_token_wo         = %q
+  agent_token_wo_version = 1
+  icon                   = "server"
+
+  collect_activity  = true
+  collect_metrics   = true
+  highlight_changes = true
+  timezone          = "UTC"
+}
+`, envName, token)
 }
 
 func testAccCheckHawserConnected(resourceName string, endpoint string, username string, password string, agentToken string) resource.TestCheckFunc {

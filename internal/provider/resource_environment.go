@@ -12,13 +12,15 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 var (
-	_ resource.Resource                = (*environmentResource)(nil)
-	_ resource.ResourceWithConfigure   = (*environmentResource)(nil)
-	_ resource.ResourceWithImportState = (*environmentResource)(nil)
+	_ resource.Resource                   = (*environmentResource)(nil)
+	_ resource.ResourceWithConfigure      = (*environmentResource)(nil)
+	_ resource.ResourceWithImportState    = (*environmentResource)(nil)
+	_ resource.ResourceWithValidateConfig = (*environmentResource)(nil)
 )
 
 func NewEnvironmentResource() resource.Resource {
@@ -35,16 +37,20 @@ type environmentModel struct {
 	Name           types.String `tfsdk:"name"`
 	ConnectionType types.String `tfsdk:"connection_type"`
 	AgentToken     types.String `tfsdk:"agent_token"`
-	Host           types.String `tfsdk:"host"`
-	Port           types.Int64  `tfsdk:"port"`
-	Protocol       types.String `tfsdk:"protocol"`
-	SocketPath     types.String `tfsdk:"socket_path"`
-	TLSSkipVerify  types.Bool   `tfsdk:"tls_skip_verify"`
-	CACert         types.String `tfsdk:"ca_cert"`
-	ClientCert     types.String `tfsdk:"client_cert"`
-	ClientKey      types.String `tfsdk:"client_key"`
-	Icon           types.String `tfsdk:"icon"`
-	PublicIP       types.String `tfsdk:"public_ip"`
+	// Write-only: always null in plan and state, read from config.
+	AgentTokenWO        types.String `tfsdk:"agent_token_wo"`
+	AgentTokenWOVersion types.Int64  `tfsdk:"agent_token_wo_version"`
+
+	Host          types.String `tfsdk:"host"`
+	Port          types.Int64  `tfsdk:"port"`
+	Protocol      types.String `tfsdk:"protocol"`
+	SocketPath    types.String `tfsdk:"socket_path"`
+	TLSSkipVerify types.Bool   `tfsdk:"tls_skip_verify"`
+	CACert        types.String `tfsdk:"ca_cert"`
+	ClientCert    types.String `tfsdk:"client_cert"`
+	ClientKey     types.String `tfsdk:"client_key"`
+	Icon          types.String `tfsdk:"icon"`
+	PublicIP      types.String `tfsdk:"public_ip"`
 
 	CollectActivity  types.Bool `tfsdk:"collect_activity"`
 	CollectMetrics   types.Bool `tfsdk:"collect_metrics"`
@@ -96,10 +102,20 @@ func (r *environmentResource) Schema(_ context.Context, _ resource.SchemaRequest
 				Computed:            true,
 			},
 			"agent_token": schema.StringAttribute{
-				MarkdownDescription: "Agent enrollment token for `connection_type = \"agent\"`. Provisioned through Dockhand Hawser token API.",
+				MarkdownDescription: "Agent enrollment token for `connection_type = \"agent\"`. Provisioned through Dockhand Hawser token API. Stored in Terraform state; prefer `agent_token_wo`.",
 				Optional:            true,
 				Computed:            true,
 				Sensitive:           true,
+			},
+			"agent_token_wo": schema.StringAttribute{
+				MarkdownDescription: "Write-only agent enrollment token for agent connection types. Never stored in Terraform plan or state. Requires Terraform 1.11 or later and `agent_token_wo_version`. Conflicts with `agent_token`.",
+				Optional:            true,
+				Sensitive:           true,
+				WriteOnly:           true,
+			},
+			"agent_token_wo_version": schema.Int64Attribute{
+				MarkdownDescription: "Version of `agent_token_wo`. Change it to send a new token. Dockhand then revokes the old token and disconnects the agent.",
+				Optional:            true,
 			},
 			"host": schema.StringAttribute{
 				Optional: true,
@@ -254,6 +270,42 @@ func (r *environmentResource) Configure(_ context.Context, req resource.Configur
 	r.client = client
 }
 
+func (r *environmentResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var config environmentModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(validateAgentTokenConfig(config)...)
+}
+
+func validateAgentTokenConfig(config environmentModel) diag.Diagnostics {
+	var diags diag.Diagnostics
+	tokenWO, version := config.AgentTokenWO, config.AgentTokenWOVersion
+
+	if !tokenWO.IsNull() && !config.AgentToken.IsNull() {
+		diags.AddAttributeError(path.Root("agent_token_wo"), "Conflicting agent tokens",
+			"Set either agent_token or agent_token_wo, not both.")
+	}
+	if !tokenWO.IsNull() && version.IsNull() {
+		diags.AddAttributeError(path.Root("agent_token_wo_version"), "Missing agent token version",
+			"agent_token_wo needs agent_token_wo_version, because Terraform cannot see when a write-only value changes.")
+	}
+	if tokenWO.IsNull() && !version.IsNull() {
+		diags.AddAttributeError(path.Root("agent_token_wo"), "Missing agent token",
+			"agent_token_wo_version is set without agent_token_wo.")
+	}
+	if !tokenWO.IsNull() && !tokenWO.IsUnknown() && strings.TrimSpace(tokenWO.ValueString()) == "" {
+		diags.AddAttributeError(path.Root("agent_token_wo"), "Empty agent token", "agent_token_wo must not be empty.")
+	}
+	connectionType := config.ConnectionType
+	if !tokenWO.IsNull() && !connectionType.IsUnknown() && !isAgentConnectionType(connectionType.ValueString()) {
+		diags.AddAttributeError(path.Root("agent_token_wo"), "Agent token without an agent connection",
+			"agent_token_wo needs an agent connection_type, such as \"agent\".")
+	}
+	return diags
+}
+
 func (r *environmentResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	if r.client == nil {
 		resp.Diagnostics.AddError("Unconfigured client", "The provider client was not configured.")
@@ -299,6 +351,7 @@ func (r *environmentResource) Create(ctx context.Context, req resource.CreateReq
 		state.PublicIP = plan.PublicIP
 	}
 	state = r.applyEnvironmentAgentToken(ctx, state, plan, environmentModel{}, &resp.Diagnostics)
+	state = r.applyWriteOnlyAgentToken(ctx, state, plan, environmentModel{}, req.Config, &resp.Diagnostics)
 	state = r.applyEnvironmentAux(ctx, state, plan, state.ID.ValueString(), &resp.Diagnostics)
 	state = r.readEnvironmentAux(ctx, state, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
@@ -365,6 +418,7 @@ func (r *environmentResource) Update(ctx context.Context, req resource.UpdateReq
 
 	newState := modelFromEnvironmentResponse(plan, updated)
 	newState = r.applyEnvironmentAgentToken(ctx, newState, plan, state, &resp.Diagnostics)
+	newState = r.applyWriteOnlyAgentToken(ctx, newState, plan, state, req.Config, &resp.Diagnostics)
 	newState = r.applyEnvironmentAux(ctx, newState, plan, id, &resp.Diagnostics)
 	newState = r.readEnvironmentAux(ctx, newState, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
@@ -422,7 +476,7 @@ func buildEnvironmentPayload(plan environmentModel, prior environmentModel) (env
 	if v := firstKnownString(plan.SocketPath, prior.SocketPath); v != "" {
 		payload.SocketPath = &v
 	}
-	if isAgentConnectionType(connectionType) {
+	if isAgentConnectionType(connectionType) && plan.AgentTokenWOVersion.IsNull() {
 		if v := firstKnownString(plan.AgentToken, prior.AgentToken); v != "" {
 			payload.HawserToken = &v
 		}
@@ -468,7 +522,7 @@ func buildEnvironmentPayload(plan environmentModel, prior environmentModel) (env
 		payload.ImagePruneEnabled = &v
 	}
 
-	if err := validateEnvironmentConnectionPayload(connectionType, payload); err != nil {
+	if err := validateEnvironmentConnectionPayload(connectionType, payload, !plan.AgentTokenWOVersion.IsNull()); err != nil {
 		return environmentPayload{}, err
 	}
 
@@ -524,7 +578,9 @@ func modelFromEnvironmentResponse(prior environmentModel, in *environmentRespons
 	} else {
 		out.SocketPath = types.StringNull()
 	}
-	if isAgentConnectionType(stateConnectionType) {
+	out.AgentTokenWO = types.StringNull()
+	out.AgentTokenWOVersion = prior.AgentTokenWOVersion
+	if isAgentConnectionType(stateConnectionType) && prior.AgentTokenWOVersion.IsNull() {
 		if !prior.AgentToken.IsNull() && !prior.AgentToken.IsUnknown() {
 			out.AgentToken = prior.AgentToken
 		} else if in.HawserToken != nil && *in.HawserToken != "" {
@@ -752,6 +808,50 @@ func (r *environmentResource) applyEnvironmentAgentToken(
 	}
 
 	current.AgentToken = types.StringValue(token)
+	return current
+}
+
+func shouldProvisionWriteOnlyAgentToken(plan environmentModel, prior environmentModel) bool {
+	if plan.AgentTokenWOVersion.IsNull() || plan.AgentTokenWOVersion.IsUnknown() {
+		return false
+	}
+	return !isAgentConnectionType(prior.ConnectionType.ValueString()) ||
+		!plan.AgentTokenWOVersion.Equal(prior.AgentTokenWOVersion)
+}
+
+// applyWriteOnlyAgentToken sends agent_token_wo to Dockhand when its version changes.
+// On failure the state keeps the prior version, so the next apply tries again.
+func (r *environmentResource) applyWriteOnlyAgentToken(
+	ctx context.Context,
+	current environmentModel,
+	plan environmentModel,
+	prior environmentModel,
+	config tfsdk.Config,
+	diags *diag.Diagnostics,
+) environmentModel {
+	if !shouldProvisionWriteOnlyAgentToken(plan, prior) {
+		return current
+	}
+	current.AgentTokenWOVersion = prior.AgentTokenWOVersion
+
+	var token types.String
+	diags.Append(config.GetAttribute(ctx, path.Root("agent_token_wo"), &token)...)
+	value := strings.TrimSpace(token.ValueString())
+	if value == "" {
+		diags.AddAttributeError(path.Root("agent_token_wo"), "Empty agent token", "agent_token_wo must not be empty.")
+		return current
+	}
+
+	envID, err := strconv.ParseInt(current.ID.ValueString(), 10, 64)
+	if err != nil {
+		diags.AddError("Invalid environment ID", err.Error())
+		return current
+	}
+	if _, _, err := r.client.CreateHawserToken(ctx, "terraform-"+current.Name.ValueString(), envID, value); err != nil {
+		diags.AddError("Error provisioning agent token", err.Error())
+		return current
+	}
+	current.AgentTokenWOVersion = plan.AgentTokenWOVersion
 	return current
 }
 

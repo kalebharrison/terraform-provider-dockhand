@@ -40,7 +40,10 @@ resource "dockhand_environment" "socket" {
 resource "dockhand_environment" "agent" {
   name            = "edge-agent01"
   connection_type = "agent"
-  agent_token     = var.edge_agent_token
+
+  # Write-only: never stored in Terraform plan or state (Terraform 1.11 or later).
+  agent_token_wo         = var.edge_agent_token
+  agent_token_wo_version = 1
 }
 ```
 
@@ -51,6 +54,8 @@ resource "dockhand_environment" "agent" {
 - Some Dockhand builds ignore or omit `publicIp` on `POST /api/environments`. When create returns an empty/`null` `public_ip` that does not match the plan, the provider immediately follows up with `PUT /api/environments/{id}` so initial apply succeeds (same path as a later update).
 - `connection_type = "agent"` maps to Dockhand `hawser-edge`.
 - `agent_token` for `connection_type = "agent"` is provisioned through Dockhand `/api/hawser/tokens` with the configured raw token.
+- Prefer `agent_token_wo` with `agent_token_wo_version`. Terraform never stores the token. Change the version to send a new token; Dockhand then revokes the old one and disconnects the agent.
+- `agent_token` still works, but Terraform stores it in state. Use one or the other. Moving to `agent_token_wo` removes the token from new state; old state versions may still hold it, so use a new token.
 - mTLS fields are available:
   - `ca_cert`
   - `client_cert`
