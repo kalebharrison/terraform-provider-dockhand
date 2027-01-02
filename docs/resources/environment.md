@@ -6,7 +6,7 @@ Manages a Dockhand environment via `/api/environments`.
 
 ```terraform
 resource "dockhand_environment" "socket" {
-  name            = "truenas02"
+  name            = "docker-host"
   connection_type = "socket"
   socket_path     = "/var/run/docker.sock"
 

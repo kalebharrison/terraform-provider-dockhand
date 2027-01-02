@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Repo hygiene: stale agent branches, closed automation issues, old workflow runs."""
+"""Repo hygiene: stale automation branches and old workflow runs."""
 
 from __future__ import annotations
 
 import argparse
 import json
-import re
 import subprocess
 import sys
 import time
@@ -18,16 +17,6 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_RETAIN_DAYS = 14
 DEFAULT_KEEP_MINIMUM_RUNS = 1
 
-# Closed issues matching these title patterns may be deleted when --delete-closed-issues.
-DELETE_CLOSED_TITLE_RES = (
-    re.compile(r"^agent smoke:", re.I),
-    re.compile(r"^Compatibility failure: dockhand v1\.0\.3$", re.I),
-    re.compile(r"^\[Automation\] Workflow failing:", re.I),
-    re.compile(r"^CI failure:", re.I),
-    re.compile(r"^API drift detected: dockhand latest$", re.I),
-    re.compile(r"^release: prepare v", re.I),
-)
-
 KEEP_BRANCH_NAMES = frozenset(
     {
         # Reused by compat-reports-sync.yml for force-pushed docs-only PRs.
@@ -35,7 +24,7 @@ KEEP_BRANCH_NAMES = frozenset(
     }
 )
 
-BRANCH_PREFIXES = ("agent/", "automation/", "cursor/")
+BRANCH_PREFIXES = ("automation/",)
 
 
 def is_prunable_branch(branch: str) -> bool:
@@ -54,25 +43,8 @@ def list_branches_with_prefix(prefix: str) -> list[str]:
     return sorted(out)
 
 
-def list_agent_branches() -> list[str]:
-    return list_branches_with_prefix("agent/")
-
-
-def list_automation_branches() -> list[str]:
-    return list_branches_with_prefix("automation/")
-
-
-def list_cursor_branches() -> list[str]:
-    return list_branches_with_prefix("cursor/")
-
-
 def stale_branches_to_prune() -> list[str]:
-    branches = (
-        set(list_agent_branches())
-        | set(list_automation_branches())
-        | set(list_cursor_branches())
-    )
-    return sorted(branches)
+    return sorted({b for prefix in BRANCH_PREFIXES for b in list_branches_with_prefix(prefix)})
 
 
 def _repo() -> str:
@@ -130,49 +102,6 @@ def delete_branch(branch: str, *, apply: bool) -> bool:
     _gh_run(["api", "-X", "DELETE", f"repos/{_repo()}/git/refs/heads/{branch}"])
     print(f"deleted branch {branch}")
     return True
-
-
-def list_closed_delete_candidates() -> list[dict]:
-    issues = _gh_json(
-        [
-            "issue",
-            "list",
-            "--state",
-            "closed",
-            "--limit",
-            "200",
-            "--json",
-            "number,title,labels",
-        ]
-    )
-    if not isinstance(issues, list):
-        return []
-    out: list[dict] = []
-    for issue in issues:
-        title = str(issue.get("title", ""))
-        labels = {str(l.get("name", "")).lower() for l in issue.get("labels", [])}
-        if "security" in labels or "pinned" in labels:
-            continue
-        if not any(p.search(title) for p in DELETE_CLOSED_TITLE_RES):
-            continue
-        out.append({"number": int(issue["number"]), "title": title})
-    return out
-
-
-def delete_issue(number: int, *, apply: bool) -> None:
-    if not apply:
-        print(f"would delete issue #{number}")
-        return
-    proc = subprocess.run(
-        ["gh", "issue", "delete", str(number), "--yes", "--repo", _repo()],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(proc.stderr.strip() or f"failed to delete #{number}")
-    print(f"deleted issue #{number}")
 
 
 def _parse_run_time(raw: str) -> datetime:
@@ -312,12 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--branches",
         action="store_true",
-        help="Delete stale agent/*, automation/*, and cursor/* branches without open PRs",
-    )
-    parser.add_argument(
-        "--delete-closed-issues",
-        action="store_true",
-        help="Delete closed automation/smoke/drift tracker issues (see script patterns)",
+        help="Delete stale automation/* branches without open PRs",
     )
     parser.add_argument(
         "--workflow-runs",
@@ -345,20 +269,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
-    if not args.branches and not args.delete_closed_issues and not args.workflow_runs:
+    if not args.branches and not args.workflow_runs:
         args.branches = True
 
-    report: dict[str, object] = {"apply": args.apply, "branches": [], "issues": [], "workflow_runs": {}}
+    report: dict[str, object] = {"apply": args.apply, "branches": [], "workflow_runs": {}}
 
     if args.branches:
         for branch in stale_branches_to_prune():
             if delete_branch(branch, apply=args.apply):
                 report["branches"].append(branch)
-
-    if args.delete_closed_issues:
-        for item in list_closed_delete_candidates():
-            delete_issue(item["number"], apply=args.apply)
-            report["issues"].append(item)
 
     if args.workflow_runs:
         report["workflow_runs"] = prune_workflow_runs(

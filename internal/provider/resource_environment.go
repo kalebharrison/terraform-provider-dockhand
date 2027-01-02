@@ -546,25 +546,28 @@ func modelFromEnvironmentResponse(prior environmentModel, in *environmentRespons
 		HighlightChanges: types.BoolValue(in.HighlightChanges),
 	}
 
-	if in.UpdateCheckEnabled != nil {
+	switch {
+	case in.UpdateCheckEnabled != nil:
 		out.UpdateCheckEnabled = types.BoolValue(*in.UpdateCheckEnabled)
-	} else if !prior.UpdateCheckEnabled.IsNull() && !prior.UpdateCheckEnabled.IsUnknown() {
+	case !prior.UpdateCheckEnabled.IsNull() && !prior.UpdateCheckEnabled.IsUnknown():
 		out.UpdateCheckEnabled = prior.UpdateCheckEnabled
-	} else {
+	default:
 		out.UpdateCheckEnabled = types.BoolNull()
 	}
-	if in.UpdateCheckAutoUpdate != nil {
+	switch {
+	case in.UpdateCheckAutoUpdate != nil:
 		out.UpdateCheckAutoUpdate = types.BoolValue(*in.UpdateCheckAutoUpdate)
-	} else if !prior.UpdateCheckAutoUpdate.IsNull() && !prior.UpdateCheckAutoUpdate.IsUnknown() {
+	case !prior.UpdateCheckAutoUpdate.IsNull() && !prior.UpdateCheckAutoUpdate.IsUnknown():
 		out.UpdateCheckAutoUpdate = prior.UpdateCheckAutoUpdate
-	} else {
+	default:
 		out.UpdateCheckAutoUpdate = types.BoolNull()
 	}
-	if in.ImagePruneEnabled != nil {
+	switch {
+	case in.ImagePruneEnabled != nil:
 		out.ImagePruneEnabled = types.BoolValue(*in.ImagePruneEnabled)
-	} else if !prior.ImagePruneEnabled.IsNull() && !prior.ImagePruneEnabled.IsUnknown() {
+	case !prior.ImagePruneEnabled.IsNull() && !prior.ImagePruneEnabled.IsUnknown():
 		out.ImagePruneEnabled = prior.ImagePruneEnabled
-	} else {
+	default:
 		out.ImagePruneEnabled = types.BoolNull()
 	}
 
@@ -581,35 +584,39 @@ func modelFromEnvironmentResponse(prior environmentModel, in *environmentRespons
 	out.AgentTokenWO = types.StringNull()
 	out.AgentTokenWOVersion = prior.AgentTokenWOVersion
 	if isAgentConnectionType(stateConnectionType) && prior.AgentTokenWOVersion.IsNull() {
-		if !prior.AgentToken.IsNull() && !prior.AgentToken.IsUnknown() {
+		switch {
+		case !prior.AgentToken.IsNull() && !prior.AgentToken.IsUnknown():
 			out.AgentToken = prior.AgentToken
-		} else if in.HawserToken != nil && *in.HawserToken != "" {
+		case in.HawserToken != nil && *in.HawserToken != "":
 			out.AgentToken = types.StringValue(*in.HawserToken)
-		} else {
+		default:
 			out.AgentToken = types.StringNull()
 		}
 	} else {
 		out.AgentToken = types.StringNull()
 	}
-	if !prior.CACert.IsNull() && !prior.CACert.IsUnknown() {
+	switch {
+	case !prior.CACert.IsNull() && !prior.CACert.IsUnknown():
 		out.CACert = prior.CACert
-	} else if in.CACert != nil && *in.CACert != "" {
+	case in.CACert != nil && *in.CACert != "":
 		out.CACert = types.StringValue(*in.CACert)
-	} else {
+	default:
 		out.CACert = types.StringNull()
 	}
-	if !prior.ClientCert.IsNull() && !prior.ClientCert.IsUnknown() {
+	switch {
+	case !prior.ClientCert.IsNull() && !prior.ClientCert.IsUnknown():
 		out.ClientCert = prior.ClientCert
-	} else if in.ClientCert != nil && *in.ClientCert != "" {
+	case in.ClientCert != nil && *in.ClientCert != "":
 		out.ClientCert = types.StringValue(*in.ClientCert)
-	} else {
+	default:
 		out.ClientCert = types.StringNull()
 	}
-	if !prior.ClientKey.IsNull() && !prior.ClientKey.IsUnknown() {
+	switch {
+	case !prior.ClientKey.IsNull() && !prior.ClientKey.IsUnknown():
 		out.ClientKey = prior.ClientKey
-	} else if in.ClientKey != nil && *in.ClientKey != "" {
+	case in.ClientKey != nil && *in.ClientKey != "":
 		out.ClientKey = types.StringValue(*in.ClientKey)
-	} else {
+	default:
 		out.ClientKey = types.StringNull()
 	}
 	if in.Timezone != nil {

@@ -324,6 +324,7 @@ func testAccEnsureHawserRunning(agentToken string) error {
 
 	for attempt := 0; attempt < 30; attempt++ {
 		inspectCtx, inspectCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		//nolint:gosec // Acceptance test intentionally launches the docker CLI with harness-provided values.
 		runningOut, runningErr := exec.CommandContext(inspectCtx, "docker", "--host", dockerHost, "inspect", "-f", "{{.State.Running}}", containerName).CombinedOutput()
 		inspectCancel()
 		if runningErr == nil && strings.TrimSpace(string(runningOut)) == "true" {

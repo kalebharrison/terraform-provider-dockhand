@@ -7,12 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       apply:
-        description: "Actually delete branches/issues/runs (default dry-run only)"
-        required: false
-        type: boolean
-        default: false
-      delete_closed_issues:
-        description: "Also delete closed automation/smoke tracker issues"
+        description: "Actually delete branches/runs (default dry-run only)"
         required: false
         type: boolean
         default: false
@@ -27,7 +22,7 @@ permissions:
 
 jobs:
   hygiene:
-    name: Prune stale agent/automation branches and trackers
+    name: Prune stale automation branches and old runs
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'schedule' && github.event.schedule == '30 7 * * 0')
@@ -35,26 +30,26 @@ jobs:
     permissions:
       actions: write
       contents: write
-      issues: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Run repo hygiene
         env:
           GH_TOKEN: ${{ github.token }}
+          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+          PRUNE_RUNS: ${{ github.event_name == 'schedule' || inputs.workflow_runs }}
         shell: bash
         run: |
           set -euo pipefail
           args=(--branches --json)
-          if [[ "${{ github.event_name }}" == "schedule" || "${{ inputs.apply }}" == "true" ]]; then
+          if [[ "${APPLY}" == "true" ]]; then
             args+=(--apply)
           fi
-          if [[ "${{ github.event_name }}" == "schedule" || "${{ inputs.workflow_runs }}" == "true" ]]; then
+          if [[ "${PRUNE_RUNS}" == "true" ]]; then
             args+=(--workflow-runs --retain-days 14 --keep-minimum-runs 1)
-          fi
-          if [[ "${{ inputs.delete_closed_issues }}" == "true" ]]; then
-            args+=(--delete-closed-issues)
           fi
           /usr/bin/python3 scripts/repo_hygiene.py "${args[@]}"
 
@@ -70,7 +65,9 @@ jobs:
       actions: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Check required repository secrets
         id: check
@@ -108,7 +105,7 @@ jobs:
 
       - name: Open or close secret health issue
         if: always() && steps.check.conclusion != 'skipped'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require("fs");
@@ -193,7 +190,7 @@ jobs:
 
       - name: Open or close automation settings health issue
         if: always() && steps.check.outputs.missing == 'false' && steps.settings.conclusion != 'skipped'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require("fs");
@@ -232,7 +229,6 @@ jobs:
                 "GitHub Actions settings required for release automation are misconfigured.",
                 "",
                 "## Done when",
-                "- Settings → Actions → General → Workflow permissions: **Read and write**",
                 "- **Allow GitHub Actions to create and approve pull requests** is enabled",
                 "- **Maintenance** secret-smoke job succeeds",
                 "",

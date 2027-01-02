@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify GitHub Actions settings required for hands-off agent automation."""
+"""Verify GitHub Actions settings required for release automation."""
 
 from __future__ import annotations
 
@@ -52,15 +52,6 @@ def check_settings() -> dict:
         if not _is_integration_access_denied(err):
             blockers.append(f"could not read workflow permissions: {err}")
         workflow_permissions = {}
-
-    if (
-        workflow_permissions
-        and workflow_permissions.get("default_workflow_permissions") != "write"
-    ):
-        blockers.append(
-            "workflow default permissions must be 'write' "
-            f"(current: {workflow_permissions.get('default_workflow_permissions')!r})"
-        )
 
     if workflow_permissions and not workflow_permissions.get(
         "can_approve_pull_request_reviews"

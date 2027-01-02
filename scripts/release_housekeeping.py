@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from approve_pr_ci import approve_pull_request
 from release_gate_check import _gh_json, _repo
 
 
@@ -230,13 +231,22 @@ def commit_changelog(version: str) -> dict[str, object]:
             cwd=ROOT,
             check=False,
         )
+        # GitHub holds checks on PRs opened by GITHUB_TOKEN until approved.
+        head_sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, check=True, capture_output=True, text=True
+        ).stdout.strip()
+        try:
+            approval = approve_pull_request(head_sha)
+        except RuntimeError as err:
+            approval = {"remaining": -1, "errors": [str(err)]}
+        if approval["remaining"]:
+            print(f"changelog PR checks still need approval: {approval}", file=sys.stderr)
     return {"pushed_main": False, "pull_request": pr_url or None}
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", required=True)
-    parser.add_argument("--release-url", default="", help="Unused; kept for workflow compatibility")
     parser.add_argument("--cut-changelog", action="store_true")
     parser.add_argument("--commit-changelog", action="store_true")
     parser.add_argument("--json", action="store_true")

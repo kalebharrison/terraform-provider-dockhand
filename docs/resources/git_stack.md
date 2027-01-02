@@ -9,9 +9,9 @@ Use this resource when you want Dockhand to deploy/manage a stack from a Git rep
 ```terraform
 resource "dockhand_git_stack" "ollama" {
   env            = "11"
-  stack_name     = "jetson01-ollama"
+  stack_name     = "edge-ollama"
   repository_id  = "1"
-  compose_path   = "stacks/jetson01/enabled/ollama/stack.yaml"
+  compose_path   = "stacks/edge/ollama/stack.yaml"
   deploy_now     = true
   build_on_deploy = true
   repull_images   = false

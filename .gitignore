@@ -29,14 +29,20 @@ terraform.rc
 .terraformrc.dockhand-dev
 .terraformrc.*
 
-# Codex local environment config (machine-specific)
+# Local agent settings and worktrees (machine-specific)
+.claude/settings.local.json
+.claude/worktrees/
 .codex/
+.worktrees/
 
 # Local credentials / secrets
 .env
 .env.*
 !.env.example
 secrets/
+.local/
+*.pem
+*.key
 *.tfvars
 *.tfvars.json
 !*.tfvars.example

@@ -3,13 +3,19 @@ updates:
   - package-ecosystem: "gomod"
     directory: "/"
     schedule:
-      interval: "monthly"
-      day: "first-monday"
+      interval: "weekly"
+      day: "monday"
       time: "00:30"
       timezone: "America/New_York"
     open-pull-requests-limit: 2
+    # Let new releases settle first. Security updates are not delayed.
+    cooldown:
+      default-days: 7
+    # Security fixes often land in indirect modules such as golang.org/x/net.
+    allow:
+      - dependency-type: "all"
     groups:
-      gomod-monthly:
+      gomod:
         patterns:
           - "*"
     labels:
@@ -18,13 +24,16 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "monthly"
-      day: "first-monday"
+      interval: "weekly"
+      day: "monday"
       time: "00:40"
       timezone: "America/New_York"
     open-pull-requests-limit: 2
+    # Let new releases settle first. Security updates are not delayed.
+    cooldown:
+      default-days: 7
     groups:
-      actions-monthly:
+      actions:
         patterns:
           - "*"
     labels:

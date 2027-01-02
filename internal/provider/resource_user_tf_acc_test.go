@@ -141,7 +141,7 @@ func testAccLoginSessionCookieForDestroy(endpoint string, username string, passw
 	if err != nil {
 		return "", fmt.Errorf("login call: %w", err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		return "", fmt.Errorf("login failed status=%d", res.StatusCode)

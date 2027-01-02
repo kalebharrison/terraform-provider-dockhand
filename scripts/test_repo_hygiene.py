@@ -11,14 +11,11 @@ from repo_hygiene import KEEP_BRANCH_NAMES, is_prunable_branch
 
 
 class RepoHygieneBranchTest(unittest.TestCase):
-    def test_agent_branch_is_prunable(self) -> None:
-        self.assertTrue(is_prunable_branch("agent/issue-42-fix"))
+    def test_contributor_branch_is_kept(self) -> None:
+        self.assertFalse(is_prunable_branch("fix/issue-42"))
 
     def test_automation_branch_is_prunable(self) -> None:
         self.assertTrue(is_prunable_branch("automation/pr-merge-retry"))
-
-    def test_cursor_branch_is_prunable(self) -> None:
-        self.assertTrue(is_prunable_branch("cursor/repository-hygiene-automation-919d"))
 
     def test_main_is_not_prunable(self) -> None:
         self.assertFalse(is_prunable_branch("main"))

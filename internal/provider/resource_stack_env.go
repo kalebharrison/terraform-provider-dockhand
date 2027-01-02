@@ -209,22 +209,22 @@ func mergeMaskedSecretValues(previous []stackEnvVariableModel, current []stackEn
 	return normalizeStackEnvVars(current)
 }
 
-func (r *stackEnvResource) upsert(ctx context.Context, env string, stackName string, rawContent string, vars []stackEnvVariableModel) (int, error) {
+func (r *stackEnvResource) upsert(ctx context.Context, env string, stackName string, rawContent string, vars []stackEnvVariableModel) error {
 	status, err := r.client.UpdateStackEnvRaw(ctx, env, stackName, rawContent)
 	if err != nil {
-		return status, err
+		return err
 	}
 	if status < 200 || status > 299 {
-		return status, fmt.Errorf("raw env update returned status %d", status)
+		return fmt.Errorf("raw env update returned status %d", status)
 	}
 	status, err = r.client.UpdateStackEnvVars(ctx, env, stackName, flattenStackEnvVars(vars))
 	if err != nil {
-		return status, err
+		return err
 	}
 	if status < 200 || status > 299 {
-		return status, fmt.Errorf("env vars update returned status %d", status)
+		return fmt.Errorf("env vars update returned status %d", status)
 	}
-	return status, nil
+	return nil
 }
 
 func (r *stackEnvResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -257,7 +257,7 @@ func (r *stackEnvResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 
-	if _, err := r.upsert(ctx, env, stackName, raw, planVars); err != nil {
+	if err := r.upsert(ctx, env, stackName, raw, planVars); err != nil {
 		resp.Diagnostics.AddError("Error updating stack env", err.Error())
 		return
 	}
@@ -351,7 +351,7 @@ func (r *stackEnvResource) Update(ctx context.Context, req resource.UpdateReques
 		return
 	}
 
-	if _, err := r.upsert(ctx, plan.Env.ValueString(), plan.StackName.ValueString(), raw, planVars); err != nil {
+	if err := r.upsert(ctx, plan.Env.ValueString(), plan.StackName.ValueString(), raw, planVars); err != nil {
 		resp.Diagnostics.AddError("Error updating stack env", err.Error())
 		return
 	}

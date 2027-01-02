@@ -1,6 +1,6 @@
-# Agent Coding Standards
+# Coding Standards
 
-Canonical engineering practices for humans and autonomous agents working on `terraform-provider-dockhand`.
+Engineering practices for anyone working on `terraform-provider-dockhand`.
 
 **Read first:** `docs/CI_AND_RELEASE.md` (workflow) and this document (how to write code).
 
@@ -14,10 +14,10 @@ Canonical engineering practices for humans and autonomous agents working on `ter
 
 ## Before writing code
 
-1. Link work to a GitHub issue (`Fixes #N` in PR body).
-2. Use branch `agent/issue-<n>-<slug>` for agent work (`codex/*` for human-maintainer branches).
+1. Link work to a GitHub issue (`Fixes #N` or `Related to #N` in the PR body).
+2. Branch from `main`, for example `fix/<slug>`.
 3. Run `./scripts/verify.sh --quality` before every push.
-4. Skim `AGENTS.md` provider surface list and `docs/api-matrix.md` if touching HTTP routes.
+4. Skim `docs/index.md` and `docs/api-matrix.md` if touching HTTP routes.
 
 ## Go provider structure
 
@@ -70,7 +70,7 @@ Every provider resource and data source **must** appear with:
 
 ### PR CI subset (`testdata/acceptance_pr_ci.json`)
 
-Add the exact `TestAcc...` function name when a suite should run on every PR and on `agent/**` pushes.
+Add the exact `TestAcc...` function name when a suite should run on every PR.
 
 ### Acceptance test patterns
 
@@ -103,7 +103,7 @@ resource.Test(t, resource.TestCase{
 | Import support | `## Import` section with exact ID format |
 | API route added/changed | `scripts/endpoint-probe.py`, `docs/api-matrix.md`; CI refreshes reports (see `docs/CI_AND_RELEASE.md`) |
 | User-visible behavior | `CHANGELOG.md` Unreleased section |
-| Agent/process change | relevant `docs/AGENT_*.md` |
+| Process change | `docs/CI_AND_RELEASE.md` |
 
 Run `scripts/check-doc-example-coverage.py` via `./scripts/verify.sh --quality`.
 
@@ -127,7 +127,7 @@ Do not require a local `./scripts/verify.sh --endpoint-probe` run.
 ./scripts/verify.sh --quality
 ```
 
-**CI must pass:** `Lint, Test, Build`, `Dockhand + DinD Acceptance Tests`, `dependency-review`, and the other required checks in `.github/settings.yml`.
+**CI must pass:** `Lint, Test, Build`, `Dockhand + DinD Acceptance Tests`, `dependency-review`, and the other checks required on `main`.
 
 **Dockhand-dependent checks** (endpoint probe, full acceptance, drift audits) run only on GitHub runners — see `docs/CI_AND_RELEASE.md`.
 
@@ -140,10 +140,9 @@ Debug-only local commands (not merge gates):
 
 ## Commits and pull requests
 
-- Optional agent-assisted commits: `Co-authored-by: Cursor Agent <noreply@cursor.com>` via `./scripts/agent-commit-msg.sh`.
 - **Conventional commits** — `fix(provider):`, `feat:`, `docs:`, `test:`, `chore:`.
-- **PRs** — include `Fixes #N` and fill what changed / user impact.
-- **Releases** — dispatch **Release** when the gate is green (`docs/CI_AND_RELEASE.md`). Do not push secrets.
+- **PRs** — link the issue and fill what changed / user impact.
+- **Releases** — publish by themselves after merge (`docs/CI_AND_RELEASE.md`).
 
 ## Anti-patterns (never)
 
@@ -155,7 +154,6 @@ Debug-only local commands (not merge gates):
 - Skipping manifest/docs/examples updates when adding provider surface
 - Broad refactors mixed into issue-scoped fixes
 - Amending pushed commits or force-pushing `main`
-- Recreating deleted Cloud Agent circus workflows
 
 ## Related docs
 

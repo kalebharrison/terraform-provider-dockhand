@@ -8,7 +8,6 @@ Programmatic gate: `scripts/release_gate_check.py`
 |------|---------|
 | `status` | CI gates pass? |
 | `tag` | Ready to publish (CI green + draft + release work) |
-| `lens` | Deprecated alias; same readiness signal as historical lens dispatch |
 
 Required workflows on `main`: **Go CI**, **Security**, **Dockhand Compat** (validated run).
 

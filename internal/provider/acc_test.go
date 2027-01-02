@@ -93,7 +93,7 @@ func testAccLoginSessionCookie(t *testing.T, endpoint string, username string, p
 	if err != nil {
 		t.Fatalf("login call: %v", err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		t.Fatalf("login failed status=%d", res.StatusCode)
