@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- _Nothing yet._
+- `dockhand_environment`: write-only `agent_token_wo` with `agent_token_wo_version`, so the agent token stays out of Terraform state.
 
 ## [0.1.96] - 2026-12-06
 

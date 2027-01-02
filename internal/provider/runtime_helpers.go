@@ -92,7 +92,7 @@ func gitStackDeployTriggersFrom(plan, state gitStackModel, isCreate bool) gitSta
 	}
 }
 
-func validateEnvironmentConnectionPayload(connectionType string, payload environmentPayload) error {
+func validateEnvironmentConnectionPayload(connectionType string, payload environmentPayload, writeOnlyToken bool) error {
 	switch strings.ToLower(strings.TrimSpace(connectionType)) {
 	case "direct":
 		if payload.Host == nil || strings.TrimSpace(*payload.Host) == "" {
@@ -109,8 +109,8 @@ func validateEnvironmentConnectionPayload(connectionType string, payload environ
 			return fmt.Errorf("socket_path is required when connection_type is \"socket\"")
 		}
 	default:
-		if isAgentConnectionType(connectionType) && (payload.HawserToken == nil || strings.TrimSpace(*payload.HawserToken) == "") {
-			return fmt.Errorf("agent_token is required when connection_type is %q", connectionType)
+		if isAgentConnectionType(connectionType) && !writeOnlyToken && (payload.HawserToken == nil || strings.TrimSpace(*payload.HawserToken) == "") {
+			return fmt.Errorf("agent_token or agent_token_wo is required when connection_type is %q", connectionType)
 		}
 	}
 	return nil
