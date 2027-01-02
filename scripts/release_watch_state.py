@@ -16,7 +16,7 @@ STATE_FILE = STATE_DIR / "state.env"
 
 COMPAT_SYNC_SUBJECT = "chore: refresh compatibility reports from CI"
 COMPAT_PATH_PREFIXES = ("docs/reports/",)
-COMPAT_EXACT_PATHS = frozenset({"docs/non-present-endpoints.md"})
+COMPAT_EXACT_PATHS = frozenset({"CHANGELOG.md", "docs/non-present-endpoints.md"})
 
 
 def _parse_env_file(text: str) -> dict[str, str]:

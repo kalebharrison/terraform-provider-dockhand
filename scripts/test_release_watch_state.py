@@ -130,6 +130,8 @@ class ReleaseWatchStateTest(unittest.TestCase):
                 ["docs/reports/endpoint-probe.md", "docs/non-present-endpoints.md"]
             )
         )
+        self.assertTrue(state.is_compat_only_paths(["CHANGELOG.md"]))
+        self.assertFalse(state.is_compat_only_paths(["CHANGELOG.md", "go.mod"]))
         self.assertFalse(state.is_compat_only_paths(["docs/reports/x.md", "go.mod"]))
         self.assertTrue(
             state.is_compat_only_commit(
