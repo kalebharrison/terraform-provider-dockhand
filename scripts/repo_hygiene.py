@@ -24,7 +24,8 @@ KEEP_BRANCH_NAMES = frozenset(
     }
 )
 
-BRANCH_PREFIXES = ("automation/",)
+# Merges made with the workflow token leave their branch behind.
+BRANCH_PREFIXES = ("automation/", "dependabot/")
 
 
 def is_prunable_branch(branch: str) -> bool:
@@ -241,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--branches",
         action="store_true",
-        help="Delete stale automation/* branches without open PRs",
+        help="Delete stale automation/* and dependabot/* branches without open PRs",
     )
     parser.add_argument(
         "--workflow-runs",

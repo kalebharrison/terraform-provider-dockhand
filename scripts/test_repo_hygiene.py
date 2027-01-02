@@ -16,6 +16,7 @@ class RepoHygieneBranchTest(unittest.TestCase):
 
     def test_automation_branch_is_prunable(self) -> None:
         self.assertTrue(is_prunable_branch("automation/pr-merge-retry"))
+        self.assertTrue(is_prunable_branch("dependabot/go_modules/gomod-1"))
 
     def test_main_is_not_prunable(self) -> None:
         self.assertFalse(is_prunable_branch("main"))
